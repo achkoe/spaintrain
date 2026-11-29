@@ -1,7 +1,9 @@
+"""Get translations for spanish words from PONS."""
 import requests
 from types import SimpleNamespace
 import json
 import pathlib
+import argparse
 from bs4 import BeautifulSoup
 from _secrets import secrets
 
@@ -12,7 +14,10 @@ def get_pons(word):
         secret = secrets['pons']
         url = f"https://api.pons.com/v1/dictionary?q={word}&l=dees"
         response = requests.get(url, headers=secret)
-        print(f"pons -> {response.status_code}")
+        if response.status_code != 200:
+            print(f"ERROR: {response.status_code}")
+            return []
+
         data = response.json()
         with pathlib.Path("_pons.json").open("w") as fp:
             print(json.dumps(data, indent=4), file=fp)
@@ -55,44 +60,21 @@ def get_pons(word):
     if 0:
         print(json.dumps(rmap, indent=4))
 
-    if 1:
-        for wordclass, content in rmap.items():
-            gender = content['gender']
-            for word, translations in content['translations'].items():
-                print('{0}|{1}|{2}|{3}'.format(wordclass, word, ", ".join(translations), gender))
+    rlist = []
+    for wordclass, content in rmap.items():
+        gender = content['gender']
+        for word, translations in content['translations'].items():
+            rlist.append('{0}|{1}|{2}|{3}'.format(wordclass, word, ", ".join(translations), gender))
+    return rlist
+
 
 if __name__ == '__main__':
-    word = "callar"
-    word = "poner"
-    word = "indistinto"
-    word = "fija"
-    word = "bueno"
-    word = "poder"
-    word = "mujer"
-    #word = "aburrir"
-    get_pons(word)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("word", help="word to translate")
+    args = parser.parse_args()
 
-"""
-source <strong class="headword">aburrir</strong>
-target langweilen
-------------------
-source <span class="idiom_proverb">me aburre</span>
-target er/sie/es langweilt mich
-------------------
-source <strong class="headword">aburrir</strong>
-target auf die Nerven gehen <span class="object-case">+<acronym title="dative">dat</acronym></span>
-------------------
-source <strong class="headword">aburrir</strong>
-target anöden <span class="style"><acronym title="informal">inf</acronym></span>
-------------------
-reflexive verb
-source <span class="reflection"><strong class="tilde">aburrirse</strong></span> <span class="complement">con</span>
-target sich langweilen <span class="complement">bei</span> <span class="object-case">+<acronym title="dative">dat</acronym></span>
-------------------
-source <span class="idiom_proverb"><strong class="tilde">aburrirse</strong> de algo</span>
-target <acronym title="etwas">etw</acronym> sattbekommen
-------------------
-source <span class="idiom_proverb"><strong class="tilde">aburrirse</strong> como una ostra</span> <span class="style"><acronym title="informal">inf</acronym></span>
-target sich zu Tode langweilen
-------------------
-"""
+    rlist = get_pons(args.word)
+    with pathlib.Path.cwd().joinpath("translations_from_pons.txt").open("w") as fp:
+        print("\n".join(rlist), file=fp)
+    print(f"{fp.name} written")
+

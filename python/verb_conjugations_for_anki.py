@@ -1,7 +1,9 @@
-import requests
+'''Get spanish verb conjugations from https://freedictionaryapi.com.'''
 from types import SimpleNamespace
 import json
 import pathlib
+import argparse
+import requests
 
 qmap_normal = {
     'infinitive': dict(key='infinitive', position=0),  # poner
@@ -148,7 +150,7 @@ qmap_reflexive = {
     'imperative, plural, third-person': dict(key='imperative', position=5),     # pónganse
 }
 
-prefixes = ["yo", "tú", "él/ella/usted", "nosotros", "vosotros", "ellos/ellas/ustedes"]
+prefixes = ['yo', 'tú', 'él/ella/usted', 'nosotros', 'vosotros', 'ellos/ellas/ustedes']
 time_map = {
     'present': 'Presente', 
     'imperfect': 'Preterito Imperfect', 
@@ -164,32 +166,33 @@ pg_map = {
 }
 
 
-def get_spanish_to_german(word: str):
-    url = f"https://freedictionaryapi.com/api/v1/entries/es/{word}"
-    response = requests.get(url, params={"translations": "true"})
-    print(f"free -> {response.status_code}")
+def get_spanish_to_german(word: str, german: str):
+    url = f'https://freedictionaryapi.com/api/v1/entries/es/{word}'
+    response = requests.get(url, params={'translations': 'true'})
+    print(f'free -> {response.status_code}')
     if response.status_code != 200:
-        return None
+        print(f"ERROR: {response.status_code}")
+        return []
     data = response.json()
     response.raise_for_status()
-    with pathlib.Path("_free.json").open("w") as fp:
+    with pathlib.Path('_free.json').open('w') as fp:
         print(json.dumps(data, indent=4), file=fp)
 
     word_map = dict(normal=dict(), reflexive=dict())
 
     positions = []
-    for entry in data.get("entries", []):
-            for index, form in enumerate(entry.get("forms", [])):
+    for entry in data.get('entries', []):
+            for index, form in enumerate(entry.get('forms', [])):
                 if form.get('tags', []) == ['inflection-template']:
                     positions.append(index)
 
     # length of positions == 3 ==> reflexive
 
-    for entry in data.get("entries", []):
+    for entry in data.get('entries', []):
         for searchstr, tmap in qmap_normal.items():
-            for form in entry.get("forms", [])[:positions[1]]:
-                tags = set(form.get("tags", []))
-                word = form.get("word")
+            for form in entry.get('forms', [])[:positions[1]]:
+                tags = set(form.get('tags', []))
+                word = form.get('word')
                 searchset = set([item.strip() for item in searchstr.split(',')]) 
                 if tags == searchset:
                     word_map['normal'].setdefault(tmap['key'], [None] * 6)
@@ -199,9 +202,9 @@ def get_spanish_to_german(word: str):
 
         if len(positions) > 2:
             for searchstr, tmap in qmap_reflexive.items():
-                for form in entry.get("forms", [])[positions[2]:]:
-                    tags = set(form.get("tags", []))
-                    word = form.get("word")
+                for form in entry.get('forms', [])[positions[2]:]:
+                    tags = set(form.get('tags', []))
+                    word = form.get('word')
                     searchset = set([item.strip() for item in searchstr.split(',')]) 
                     if tags == searchset:
                         word_map['reflexive'].setdefault(tmap['key'], [None] * 6)
@@ -210,7 +213,7 @@ def get_spanish_to_german(word: str):
                         else:
                             word_map['reflexive'][tmap['key']][tmap['position']] = '{} ({})'.format(word_map['reflexive'][tmap['key']][tmap['position']], word)
                         continue
-    with pathlib.Path('_conjugations.json').open("w") as fp:
+    with pathlib.Path('_conjugations.json').open('w') as fp:
         json.dump(word_map, fp, indent=4)
 
     rlist = []
@@ -218,75 +221,47 @@ def get_spanish_to_german(word: str):
         if len(conjugations) == 0:
             continue
         for key, timestr in time_map.items():
-            question = "Konjugation des Verbs <b>{}</b> im {}?".format(conjugations['infinitive'][0], timestr)
+            question = 'Konjugation des Verbs <b>{}</b> im {}?'.format(german, timestr)
             answer = []
             for item, prefix in zip(conjugations[key], prefixes):
                 if item is None:
                     continue
-                answer.append('{prefix} {item}'.format(prefix=prefix if section == "normal" else '', item=item).strip())
-            rlist.append("{}|{}".format(question, '<br/>'.join(answer)))
+                answer.append('{prefix} {item}'.format(prefix=prefix if section == 'normal' else '', item=item).strip())
+            rlist.append('{}|{}'.format(question, '<br/>'.join(answer)))
 
-        question = "Konjugation des Verbs <b>{}</b> im <b>{}</b>?".format(conjugations['infinitive'][0], 'Imperfecto de Subjunctivo')
+        question = 'Konjugation des Verbs <b>{}</b> im <b>{}</b>?'.format(german, 'Imperfecto de Subjunctivo')
         answer = []
         for key in ('subjunctive_imperfect_ra', 'subjunctive_imperfect_se'):
             for item, prefix in zip(conjugations[key], prefixes):
-                answer.append('{prefix} {item}'.format(prefix=prefix if section == "normal" else '', item=item).strip())
+                answer.append('{prefix} {item}'.format(prefix=prefix if section == 'normal' else '', item=item).strip())
             answer.append('')
         del answer[-1]
-        rlist.append("{}|{}".format(question, '<br/>'.join(answer)))
+        rlist.append('{}|{}'.format(question, '<br/>'.join(answer)))
 
         if section == 'normal':
             for key, timestr in pg_map.items():
-                question = "Wie lautet das {} des Verbs <b>{}</b>?".format(timestr, conjugations['infinitive'][0])
+                question = 'Wie lautet das {} des Verbs <b>{}</b>?'.format(timestr, german)
                 answer = conjugations[key][0]
-                rlist.append("{}|{}".format(question, answer))
+                rlist.append('{}|{}'.format(question, answer))
 
         else:
-            question = "Wie lauten die Formen des {} für das Verbs <b>{}</b>?".format(pg_map['gerund'], conjugations['infinitive'][0])
+            question = 'Wie lauten die Formen des {} für das Verbs <b>{}</b>?'.format(pg_map['gerund'], conjugations['infinitive'][0])
             answer = []
             for item in conjugations['gerund']:
                 answer.append(item)
-            rlist.append("{}|{}".format(question, '<br/>'.join(answer)))
+            rlist.append('{}|{}'.format(question, '<br/>'.join(answer)))
 
-
-
-
-    for item in rlist:
-        print(item)
-
-
-def get_pons(word):
-    secret = {"X-Secret": "62d356ee4a6f58aea1ca6bd586b5d8d50f34ef436524c0768ac36b98e51fcd68"}
-    url = f"https://api.pons.com/v1/dictionary?q={word}&l=dees"
-    response = requests.get(url, headers=secret)
-    print(f"pons -> {response.status_code}")
-    data = response.json()
-    with pathlib.Path("_pons.json").open("w") as fp:
-        print(json.dumps(data, indent=4), file=fp)
-
-def get_verbcc(word):
-    url = "http://localhost:8000/conjugate/es/{word}"
-    response = requests.get(url)
-    print(f"verbcc -> {response.status_code}")
-    data = response.json()
-    with pathlib.Path("_verbcc.json").open("w") as fp:
-        print(json.dumps(data, indent=4), file=fp)
-
-
+    return rlist
 
 if __name__ == '__main__':
-    #word = "poner"
-    word = "poder"
-    #word = "callar"
-    word = "aburrir"
-    get_spanish_to_german(word)
-#    get_pons(word)
- #   get_verbcc(word)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('word', help='word to get conjugations for')
+    parser.add_argument('german', help='german word to use in question')
 
-  #  a = set(["first-person", "singular", "present"])
-   # b = set(["first-person", "present", "singular"])
+    args = parser.parse_args()
+    print(repr(args.german))
 
-    #print(a == b)
-
-#
-# wget -O - --no-check-certificate --header "X-Secret: 62d356ee4a6f58aea1ca6bd586b5d8d50f34ef436524c0768ac36b98e51fcd68" "https://api.pons.com/v1/dictionary?q=casa&l=dees"
+    rlist = get_spanish_to_german(args.word, args.german)
+    with pathlib.Path(__file__).with_suffix('.txt').open('w') as fp:
+        print('\n'.join(rlist), file=fp)
+    print(f'{fp.name} written')
