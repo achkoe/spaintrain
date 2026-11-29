@@ -7,7 +7,7 @@ from datetime import datetime
 from functools import partial
 import locale
 import json
-from PySide2 import QtWidgets, QtCore
+from PySide6 import QtWidgets, QtCore, QtGui
 
 
 DBFILENAME = "wordslibros.db"
@@ -37,13 +37,13 @@ class SpainTableWidgetItem(QtWidgets.QTableWidgetItem):
 class MainWindow(QtWidgets.QMainWindow):
     def __init__(self):
         super().__init__()
-        action_save = QtWidgets.QAction("&Export and save", self, shortcut="Ctrl+S", triggered=self.save, enabled=True)
-        action_export = QtWidgets.QAction("Export &only", self, shortcut="Ctrl+Alt+S", triggered=self.export, enabled=True)
-        action_exall = QtWidgets.QAction("Export for Roundtrip", self, shortcut="Alt+A", triggered=self.export_all, enabled=True)
-        action_showall = QtWidgets.QAction("Show &all", self, shortcut="Ctrl+A", checkable=True)
+        action_save = QtGui.QAction("&Export and save", self, shortcut="Ctrl+S", triggered=self.save, enabled=True)
+        action_export = QtGui.QAction("Export &only", self, shortcut="Ctrl+Alt+S", triggered=self.export, enabled=True)
+        action_exall = QtGui.QAction("Export for Roundtrip", self, shortcut="Alt+A", triggered=self.export_all, enabled=True)
+        action_showall = QtGui.QAction("Show &all", self, shortcut="Ctrl+A", checkable=True)
         action_showall.toggled.connect(self.show_all)
         self.showall = action_showall.isChecked()
-        action_exit = QtWidgets.QAction("E&xit", self, shortcut="Alt+X", triggered=self.close)
+        action_exit = QtGui.QAction("E&xit", self, shortcut="Alt+X", triggered=self.close)
         fileMenu = QtWidgets.QMenu("&File", self)
         fileMenu.addAction(action_save)
         fileMenu.addAction(action_export)

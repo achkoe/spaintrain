@@ -3,7 +3,13 @@ from types import SimpleNamespace
 import json
 import pathlib
 import argparse
+import logging
+from pprint import pformat
 import requests
+
+
+logging.basicConfig(level=logging.ERROR, format="%(levelname)s:%(lineno)d:%(message)s")
+LOGGER = logging.getLogger(__name__)
 
 qmap_normal = {
     'infinitive': dict(key='infinitive', position=0),  # poner
@@ -180,13 +186,15 @@ def get_spanish_to_german(word: str, german: str):
 
     word_map = dict(normal=dict(), reflexive=dict())
 
-    positions = []
+    positions = set()
     for entry in data.get('entries', []):
             for index, form in enumerate(entry.get('forms', [])):
                 if form.get('tags', []) == ['inflection-template']:
-                    positions.append(index)
+                    positions.add(index)
 
     # length of positions == 3 ==> reflexive
+    positions = list(positions)
+    LOGGER.critical(f'positions -> {positions}')
 
     for entry in data.get('entries', []):
         for searchstr, tmap in qmap_normal.items():
@@ -244,22 +252,18 @@ def get_spanish_to_german(word: str, german: str):
                 answer = conjugations[key][0]
                 rlist.append('{}|{}'.format(question, answer))
 
-        else:
-            question = 'Wie lauten die Formen des {} für das Verbs <b>{}</b>?'.format(pg_map['gerund'], conjugations['infinitive'][0])
-            answer = []
-            for item in conjugations['gerund']:
-                answer.append(item)
-            rlist.append('{}|{}'.format(question, '<br/>'.join(answer)))
 
     return rlist
 
 if __name__ == '__main__':
+    loglevelmap = logging.getLevelNamesMapping()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('word', help='word to get conjugations for')
     parser.add_argument('german', help='german word to use in question')
+    parser.add_argument('-l', '--loglevel', dest='loglevel', default='ERROR', help=f'loglevel, one of {tuple(item.lower() for item in loglevelmap.keys())}, default ERROR')
 
     args = parser.parse_args()
-    print(repr(args.german))
+    LOGGER.setLevel(loglevelmap[args.loglevel.upper()])
 
     rlist = get_spanish_to_german(args.word, args.german)
     with pathlib.Path(__file__).with_suffix('.txt').open('w') as fp:
