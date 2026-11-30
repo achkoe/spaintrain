@@ -12,17 +12,16 @@ LOGGER = logging.getLogger(__name__)
 
 prepmap = {
     "singular": {
-        "first-person": 'yo',
-        "second-person": 'tú',
-        "third-person": 'él/ella/usted'
+        "first-person": 'yo ',
+        "second-person": 'tú ',
+        "third-person": 'él/ella/usted '
     },
     "plural": {
-        "first-person": 'nosotros',
-        "second-person": 'vosotros',
-        "third-person": 'ellos/ellas/ustedes'
+        "first-person": 'nosotros/-as ',
+        "second-person": 'vosotros/-as ',
+        "third-person": 'ellos/ellas/ustedes '
                 }
 }
-prefixes = ['yo', 'tú', 'él/ella/usted', 'nosotros', 'vosotros', 'ellos/ellas/ustedes']
 name_map = {
     'present': 'Presente', 
     'imperfect': 'Preterito Imperfect', 
@@ -147,7 +146,7 @@ def process_output(smap: dict, germanwords: dict):
                 for singularplural, wordmap in section.items():
                     for person, word in wordmap.items():
                         prep = prepmap[singularplural][person] if mode == 'indicative' else ''
-                        answer.append(f'{prep} {word}')
+                        answer.append(f'{prep}{word}')
                 answer = '\n'.join(answer)
                 qalist.append((question, answer))
             else:
@@ -158,7 +157,7 @@ def process_output(smap: dict, germanwords: dict):
                     for singularplural, wordmap in conjugation.items():
                         for person, word in wordmap.items():
                             prep = prepmap[singularplural][person] if mode == 'indicative' else ''
-                            answer.append(f'{prep} {word}')
+                            answer.append(f'{prep}{word}')
                     answer = '\n'.join(answer)
                     qalist.append((question, answer))
     return qalist
