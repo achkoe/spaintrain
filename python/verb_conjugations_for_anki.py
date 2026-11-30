@@ -1,6 +1,7 @@
 import json
 import pathlib
 import logging
+import argparse
 from pprint import pformat
 import requests
 
@@ -55,9 +56,10 @@ ignore_tags = set((
 ))
 
 
-def process_input():
-    with pathlib.Path("_free.json").open("r") as fp:
-        data = json.load(fp)
+def process_input(data):
+    if 0:
+        with pathlib.Path("_free.json").open("r") as fp:
+            data = json.load(fp)
 
     positions = set()
     for entry in data.get('entries', []):
@@ -126,6 +128,7 @@ def process_input():
 
 
 def process_output(smap: dict, germanwords: dict):
+    qalist = []
     for _ , container in smap.items():
         if container.get('gerund', '').endswith('dose') and container.get('infinitive', '').endswith('se'):
             mode = 'reflexive'
@@ -139,9 +142,14 @@ def process_output(smap: dict, germanwords: dict):
                 answer = section
                 print(question, answer)
             elif timestr == 'imperative':
-                answer = "?"
-                question = '?'
-                print(question, answer)
+                question = f"Wie lautet die Konjugtion des Verbs {german} im {name_map[timestr]}?"
+                answer = []
+                for singularplural, wordmap in section.items():
+                    for person, word in wordmap.items():
+                        prep = prepmap[singularplural][person] if mode == 'indicative' else ''
+                        answer.append(f'{prep} {word}')
+                answer = '\n'.join(answer)
+                qalist.append((question, answer))
             else:
                 for subsection, conjugation in section.items():
                     prefix = indsub_map[subsection]
@@ -152,14 +160,36 @@ def process_output(smap: dict, germanwords: dict):
                             prep = prepmap[singularplural][person] if mode == 'indicative' else ''
                             answer.append(f'{prep} {word}')
                     answer = '\n'.join(answer)
-                    print(question, answer)
-                    
+                    qalist.append((question, answer))
+    return qalist
 
 
-
-
+def get_conjugations(word: str):
+    url = f'https://freedictionaryapi.com/api/v1/entries/es/{word}'
+    response = requests.get(url, params={'translations': 'true'})
+    print(f'free -> {response.status_code}')
+    if response.status_code != 200:
+        print(f"ERROR: {response.status_code}")
+        return []
+    data = response.json()
+    response.raise_for_status()
+    with pathlib.Path('_free.json').open('w') as fp:
+        print(json.dumps(data, indent=4), file=fp)
+    return data
 
 
 if __name__ == '__main__':
-    smap = process_input()
-    process_output(smap, dict(indicative="stellen, legen", reflexive="werden"))
+    loglevelmap = logging.getLevelNamesMapping()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('word', help='word to get conjugations for')
+    parser.add_argument('german', nargs='+', help='german words to use in question')
+    parser.add_argument('-l', '--loglevel', dest='loglevel', default='ERROR', help=f'loglevel, one of {tuple(item.lower() for item in loglevelmap.keys())}, default ERROR')
+
+    args = parser.parse_args()
+    LOGGER.setLevel(loglevelmap[args.loglevel.upper()])
+    imap = get_conjugations(args.word)
+    smap = process_input(imap)
+    sdict = dict((t, w) for t, w in zip(('indicative', 'reflexive'), args.german))
+    qalist = process_output(smap, sdict)
+    for qa in qalist:
+        print('{}\n{}'.format(*qa))
