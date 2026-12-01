@@ -24,7 +24,7 @@ prepmap = {
 }
 name_map = {
     'present': 'Presente', 
-    'imperfect': 'Preterito Imperfect', 
+    'imperfect': 'Preterito Imperfecto', 
     'preterite': 'Preterito Indefinido', 
     'future': 'Futuro Simple', 
     'conditional': 'Conditional Simple', 
@@ -32,8 +32,8 @@ name_map = {
 }
 indsub_map = {
     'indicative': '',
-    'subjunctive': 'Subjunctivo de ',
-    'imperfect-se': 'Subjunctivo de '
+    'subjunctive': ' de Subjunctivo',
+    'imperfect-se': ' de Subjunctivo'
 }
 pg_map = {
     'participle': 'das Participio',
@@ -133,15 +133,12 @@ def process_input(data):
     return smap
 
 
-def process_output(smap: dict):
+def process_output(smap: dict, word: str):
     qalist = []
     subjuntivo_imperfect_dict = dict()
     participle = None
     for _ , container in smap.items():
-        infinitivo = container.get('infinitive', None)
-        participle = participle or container.get('participle', None)
-        if infinitivo is None:
-            continue
+        infinitivo = container.get('infinitive', word)
         if container.get('gerund', '').endswith('dose') and container.get('infinitive', '').endswith('se'):
             mode = 'reflexive'
         else:
@@ -150,11 +147,11 @@ def process_output(smap: dict):
             if timestr in hasonlystr:
                 if timestr == 'infinitive':
                     continue
-                question = f'Wie lauter {pg_map[timestr]} für das Verb {infinitivo}?'
+                question = f'Wie lauter {pg_map[timestr]} für das Verb <b>{infinitivo}</b>?'
                 answer = section
                 qalist.append((question, answer))
             elif timestr == 'imperative':
-                question = f"Wie lautet die Konjugation des Verbs {infinitivo} im {name_map[timestr]}?"
+                question = f"Wie lautet die Konjugation des Verbs <b>{infinitivo}</b> im {name_map[timestr]}?"
                 answer = []
                 for singularplural, wordmap in section.items():
                     for person, word in wordmap.items():
@@ -164,9 +161,14 @@ def process_output(smap: dict):
                 qalist.append((question, answer))
             else:
                 for subsection, conjugation in section.items():
-                    subjuntivo_imperfect = (timestr == 'imperfect' and subsection in ('subjunctive', 'imperfect-se'))
+                    if timestr == 'future' and subsection == 'subjunctive':
+                        continue
                     prefix = indsub_map[subsection]
-                    question = f"Wie lautet die Konjugation des Verbs {infinitivo} im {prefix}{name_map[timestr]}?"
+                    subjuntivo_imperfect = (timestr == 'imperfect' and subsection in ('subjunctive', 'imperfect-se'))
+                    if subjuntivo_imperfect is True:
+                        question = f'Wie lautet die Konjugation des Verbs <b>{infinitivo}</b> im <font color="#ef2929"> {name_map[timestr]}{prefix}</font>?'
+                    else:
+                        question = f"Wie lautet die Konjugation des Verbs <b>{infinitivo}</b> im {name_map[timestr]}{prefix}?"
                     answer = []
                     for singularplural, wordmap in conjugation.items():
                         for person, word in wordmap.items():
@@ -178,11 +180,6 @@ def process_output(smap: dict):
                     else:
                         qalist.append((question, answer))
         
-        if infinitivo is not None and participle is not None:
-            question = f'Wie lauter {pg_map["participle"]} für das Verb {infinitivo}?'
-            answer = participle
-            qalist.append((question, answer))
-    
     subjuntivo_imperfect_list = []
     for key, qadict in subjuntivo_imperfect_dict.items():
         subjuntivo_imperfect_list.append((qadict["question"], "<br/><br/>".join(qadict[key] for key in qadict if key != 'question')))
@@ -214,6 +211,9 @@ if __name__ == '__main__':
     LOGGER.setLevel(loglevelmap[args.loglevel.upper()])
     imap = get_conjugations(args.word)
     smap = process_input(imap)
-    qalist = process_output(smap)
-    for qa in qalist:
-        print('{}\n{}'.format(*qa))
+    qalist = process_output(smap, args.word)
+
+    with pathlib.Path("verb_conjugations_for_anki.txt").open('w') as fp:
+        for qa in qalist:
+            print('{}|{}'.format(*qa), file=fp)
+    print(f"{fp.name} written")
