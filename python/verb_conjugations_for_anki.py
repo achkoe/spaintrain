@@ -32,7 +32,8 @@ name_map = {
 }
 indsub_map = {
     'indicative': '',
-    'subjunctive': 'Subjunctivo de '
+    'subjunctive': 'Subjunctivo de ',
+    'imperfect-se': 'Subjunctivo de '
 }
 pg_map = {
     'participle': 'das Participio',
@@ -42,7 +43,8 @@ pg_map = {
 hasonlystr = ('infinitive', 'participle', 'gerund')
 
 level_a = set(('present', 'preterite', 'participle', 'gerund', 'imperfect', 'conditional', 'future', 'imperative', 'infinitive'))
-level_b = set(('indicative', 'subjunctive', 'imperative'))
+level_b1 = set(('imperfect-se', ))
+level_b2 = set(('indicative', 'subjunctive', 'imperative'))
 level_c = set(('singular', 'plural'))
 level_d = set(('first-person', 'second-person', 'third-person'))
 
@@ -79,7 +81,7 @@ def process_input(data):
             if not tags.isdisjoint(ignore_tags):
                 continue
 
-            tag = level_a.intersection(tags)
+            tag = level_a.intersection(tags)	# 'present', 'preterite', 'participle', 'gerund', 'imperfect', 'conditional', 'future', 'imperative', 'infinitive'
             if len(tag) != 1:
                 print(form)
                 continue
@@ -90,21 +92,26 @@ def process_input(data):
 
             rmap.setdefault(tag_a, dict())
 
-            tag = level_b.intersection(tags)
-            if len(tag) != 1:
-                print(form)
-                continue
+            tag = level_b1.intersection(tags)	# 'imperfect-se'
+            imperfect_se = len(tag) > 0
+
+            if not imperfect_se:
+                tag = level_b2.intersection(tags)	# 'indicative', 'subjunctive', 'imperative'
+                if len(tag) != 1:
+                    print(form)
+                    continue
+            
             tag_b = tuple(tag)[0]
             rmap[tag_a].setdefault(tag_b, dict())
 
-            tag = level_c.intersection(tags)
+            tag = level_c.intersection(tags)	# 'singular', 'plural'
             if len(tag) != 1:
                 print(form)
                 continue
             tag_c = tuple(tag)[0]
             rmap[tag_a][tag_b].setdefault(tag_c, dict())
 
-            tag = level_d.intersection(tags)
+            tag = level_d.intersection(tags)	# 'first-person', 'second-person', 'third-person'
             if len(tag) != 1:
                 print(form)
                 continue
@@ -126,40 +133,60 @@ def process_input(data):
     return smap
 
 
-def process_output(smap: dict, germanwords: dict):
+def process_output(smap: dict):
     qalist = []
+    subjuntivo_imperfect_dict = dict()
+    participle = None
     for _ , container in smap.items():
+        infinitivo = container.get('infinitive', None)
+        participle = participle or container.get('participle', None)
+        if infinitivo is None:
+            continue
         if container.get('gerund', '').endswith('dose') and container.get('infinitive', '').endswith('se'):
             mode = 'reflexive'
         else:
             mode = 'indicative'
-        german = germanwords[mode]
-        #gindex += 1
         for timestr, section in container.items():
             if timestr in hasonlystr:
-                question = f'Wie lauter {pg_map[timestr]} für das Verb {german}?'
+                if timestr == 'infinitive':
+                    continue
+                question = f'Wie lauter {pg_map[timestr]} für das Verb {infinitivo}?'
                 answer = section
-                print(question, answer)
+                qalist.append((question, answer))
             elif timestr == 'imperative':
-                question = f"Wie lautet die Konjugtion des Verbs {german} im {name_map[timestr]}?"
+                question = f"Wie lautet die Konjugation des Verbs {infinitivo} im {name_map[timestr]}?"
                 answer = []
                 for singularplural, wordmap in section.items():
                     for person, word in wordmap.items():
                         prep = prepmap[singularplural][person] if mode == 'indicative' else ''
                         answer.append(f'{prep}{word}')
-                answer = '\n'.join(answer)
+                answer = '<br/>'.join(answer)
                 qalist.append((question, answer))
             else:
                 for subsection, conjugation in section.items():
+                    subjuntivo_imperfect = (timestr == 'imperfect' and subsection in ('subjunctive', 'imperfect-se'))
                     prefix = indsub_map[subsection]
-                    question = f"Wie lautet die Konjugtion des Verbs {german} im {prefix}{name_map[timestr]}?"
+                    question = f"Wie lautet die Konjugation des Verbs {infinitivo} im {prefix}{name_map[timestr]}?"
                     answer = []
                     for singularplural, wordmap in conjugation.items():
                         for person, word in wordmap.items():
                             prep = prepmap[singularplural][person] if mode == 'indicative' else ''
                             answer.append(f'{prep}{word}')
-                    answer = '\n'.join(answer)
-                    qalist.append((question, answer))
+                    answer = '<br/>'.join(answer)
+                    if subjuntivo_imperfect is True:
+                        subjuntivo_imperfect_dict.setdefault(infinitivo, dict()).update({"question": question, subsection: answer})
+                    else:
+                        qalist.append((question, answer))
+        
+        if infinitivo is not None and participle is not None:
+            question = f'Wie lauter {pg_map["participle"]} für das Verb {infinitivo}?'
+            answer = participle
+            qalist.append((question, answer))
+    
+    subjuntivo_imperfect_list = []
+    for key, qadict in subjuntivo_imperfect_dict.items():
+        subjuntivo_imperfect_list.append((qadict["question"], "<br/><br/>".join(qadict[key] for key in qadict if key != 'question')))
+    qalist.extend(subjuntivo_imperfect_list)
     return qalist
 
 
@@ -181,14 +208,12 @@ if __name__ == '__main__':
     loglevelmap = logging.getLevelNamesMapping()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('word', help='word to get conjugations for')
-    parser.add_argument('german', nargs='+', help='german words to use in question')
     parser.add_argument('-l', '--loglevel', dest='loglevel', default='ERROR', help=f'loglevel, one of {tuple(item.lower() for item in loglevelmap.keys())}, default ERROR')
 
     args = parser.parse_args()
     LOGGER.setLevel(loglevelmap[args.loglevel.upper()])
     imap = get_conjugations(args.word)
     smap = process_input(imap)
-    sdict = dict((t, w) for t, w in zip(('indicative', 'reflexive'), args.german))
-    qalist = process_output(smap, sdict)
+    qalist = process_output(smap)
     for qa in qalist:
         print('{}\n{}'.format(*qa))
