@@ -141,10 +141,12 @@ def finalize():
         dmap = dict((key, item) for key, item in zip(('source', 'target', "wordclass"), line.split('|')[1:]))
         olist.append(dmap)
 
-    for item in olist: print(item)
+    # for item in olist: print(item)
         
-    source = '<br/>'.join(dmap['source'] for dmap in olist)
-    target = '<br/>'.join(dmap['target'] for dmap in olist)
+    source = set(dmap['source'] for dmap in olist)
+    target = set(dmap['target'] for dmap in olist)
+    source = '<br/>'.join(source)
+    target = '<br/>'.join(target)
     print(f'{source}|{target}')
 
 
