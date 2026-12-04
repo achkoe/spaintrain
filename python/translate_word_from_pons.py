@@ -19,17 +19,18 @@ def get_pons(word):
             return []
 
         data = response.json()
-        with pathlib.Path("_pons.json").open("w") as fp:
+        with pathlib.Path("_translate_word_from_pons.json").open("w") as fp:
             print(json.dumps(data, indent=4), file=fp)
     else:
-        with pathlib.Path("_pons.json").open("r") as fp:
+        with pathlib.Path("_translate_word_from_pons.json").open("r") as fp:
             data = json.load(fp)
 
-
+    count = 1
     rmap = dict()
     for hit in data[0]["hits"]:
         for rom in hit["roms"]:
             wordclass = rom.get("wordclass", "?")
+            headword = rom.get('headword', '?')
             # print("wordclass: {}".format(wordclass))
             tmap = rmap.setdefault(wordclass, dict(gender='-', translations=dict()))
             for arab in rom["arabs"]:
@@ -53,18 +54,19 @@ def get_pons(word):
                         print("target: {}".format(target))
                         print('------------------')
 
-                    tlist = tmap['translations'].setdefault(source, [])
-                    if target not in tlist: 
-                        tlist.append(target)
+                    tmap['translations'][count] = dict(source=source, target=target, headword=headword)
+                    count += 1
 
-    if 0:
+    if 1:
         print(json.dumps(rmap, indent=4))
+
+    return rmap
 
     rlist = []
     for wordclass, content in rmap.items():
         gender = content['gender']
-        for word, translations in content['translations'].items():
-            rlist.append('{0}|{1}|{2}|{3}'.format(wordclass, word, ", ".join(translations), gender))
+        for count, translation in content['translations'].items():
+            rlist.append('{0}|{1}|{2}|{3}|{4}'.format(wordclass, translation['source'], translation['target'], gender, translation['headword']))
     return rlist
 
 
@@ -73,8 +75,8 @@ if __name__ == '__main__':
     parser.add_argument("word", help="word to translate")
     args = parser.parse_args()
 
-    rlist = get_pons(args.word)
-    with pathlib.Path.cwd().joinpath("translations_from_pons.txt").open("w") as fp:
-        print("\n".join(rlist), file=fp)
+    rmap = get_pons(args.word)
+    with pathlib.Path.cwd().joinpath("translation_from_pons.json").open("w") as fp:
+        json.dump(rmap, fp, indent=4)
     print(f"{fp.name} written")
 

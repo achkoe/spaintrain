@@ -127,7 +127,7 @@ def process_input(data):
         if len(rmap) > 0:
             smap[index] = rmap
 
-    with pathlib.Path('_o.json').open('w') as fp:
+    with pathlib.Path('_processinput.json').open('w') as fp:
         json.dump(smap, fp, indent=4)
 
     return smap
@@ -196,7 +196,7 @@ def get_conjugations(word: str):
         return []
     data = response.json()
     response.raise_for_status()
-    with pathlib.Path('_free.json').open('w') as fp:
+    with pathlib.Path('_get_conjugations.json').open('w') as fp:
         print(json.dumps(data, indent=4), file=fp)
     return data
 
