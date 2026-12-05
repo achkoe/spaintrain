@@ -1,15 +1,12 @@
-"""Get translations for spanish words from PON and convert output to an import format for anki.
-
-<word> -> |get_pons| -> PONS_INTERMEDIATE_FILE -> |prepare| -> INTERMEDIATE_FILE -> |finalize| -> ANKI_OUTPUTFILE
-                     -> PONS_OUTPUTFILE
-"""
+"""Get translations for spanish words from PONS and convert output to an import format for anki."""
 import argparse
 import pathlib
 import json
 import sys
 import requests
-from types import SimpleNamespace
+import textwrap
 from bs4 import BeautifulSoup
+from colorama import Fore, Back, Style
 from _secrets import secrets
 
 
@@ -69,16 +66,7 @@ def get_pons(word):
 
     with PONS_INTERMEDIATE_FILE.open('w') as fp:
         json.dump(rmap, fp, indent=4)
-    print(f'{fp.name} written')
-
-    # rlist = []
-    # for wordclass, content in rmap.items():
-    #     gender = content['gender']
-    #     for count, translation in content['translations'].items():
-    #         rlist.append('{0}|{1}|{2}|{3}|{4}'.format(wordclass, translation['source'], translation['target'], gender, translation['headword']))
-
-    #     for item in rlist:
-    #         print(item, file=fp)
+    print(f'{PONS_INTERMEDIATE_FILE.name} written')
 
 
 def prepare(inputfile):
@@ -124,7 +112,7 @@ def prepare(inputfile):
     with INTERMEDIATE_FILE.open('w') as fp:
         for item in rlist:
             print(item, file=fp)
-    print(f"{INTERMEDIATE_FILE} written")
+    print(f"{INTERMEDIATE_FILE.name} written")
 
 
 def finalize():
@@ -133,31 +121,59 @@ def finalize():
     olist = []
     for linenumber, line in enumerate(ilist,1):
         items = line.split('|')
+        if len(items) > 5:
+            print(f"ERROR: invalid format in line {linenumber}: {line!r}")
+            sys.exit(1)
 
         if items[0] in ('', '-'):
             print(f'ignoring line {linenumber}: {line}')
             continue
+        if items[0] in ('#'):
+            dmap = dict(source=set([items[1]]), target=set([items[2]]), wordtype=set([items[3]]))
+            olist.append(dmap)
+        elif items[0] in ('+', ):
+            if len(olist) == 0:
+                print(f"ERROR: in line {linenumber}: need a '#' before a '+': {line}")
+                sys.exit(1)
+            dmap = olist[-1]
+            dmap['source'].add(items[1])
+            dmap['target'].add(items[2])
+            dmap['wordtype'].add(items[3])
 
-        dmap = dict((key, item) for key, item in zip(('source', 'target', "wordclass"), line.split('|')[1:]))
-        olist.append(dmap)
-
-    # for item in olist: print(item)
-        
-    source = set(dmap['source'] for dmap in olist)
-    target = set(dmap['target'] for dmap in olist)
-    source = '<br/>'.join(source)
-    target = '<br/>'.join(target)
-    print(f'{source}|{target}')
+    if len(olist) == 0:
+        print("nothing selected")
+        return
+    
+    with ANKI_OUTPUTFILE.open('w') as fp:
+        for dmap in olist: 
+            print("{}|{}|{}".format(
+                '<br/>'.join(dmap['source']),
+                '<br/>'.join(dmap['target']),
+                ', '.join(dmap['wordtype'])
+            ), file=fp)
+    print(f"{ANKI_OUTPUTFILE.name} written")
 
 
 if __name__ == '__main__':
+    epilog = """
+    {4}--word WORD{5}
+        <word> \u2192 get_pons \u2192 {0}
+                          \u2198 {1}
+    {4}--inputfile INPUTFILE{5}
+        {0} \u2192 prepare \u2192 {2}
+                         INPUTFILE \u2197
+    {4}no arguments{5}
+        {2} \u2192 finalize \u2192 {3}              
+    """.format(PONS_INTERMEDIATE_FILE.name, PONS_OUTPUTFILE.name, INTERMEDIATE_FILE.name, ANKI_OUTPUTFILE.name, Back.GREEN + Fore.BLACK, Style.RESET_ALL)
+
     thisname = pathlib.Path(__file__).name
+
     parser = argparse.ArgumentParser(
         description=__doc__.splitlines()[0],
-         epilog="\n".join(__doc__.splitlines()[1:]),
-         formatter_class=argparse.RawDescriptionHelpFormatter
+        epilog=textwrap.dedent(epilog),
+        formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--inputfile", help=f"intermediate file from {thisname}")
+    parser.add_argument("--inputfile", "-i", help=f"intermediate file from {thisname}")
     parser.add_argument("--word", help=f"word to translate {thisname}")
     args = parser.parse_args()
 
